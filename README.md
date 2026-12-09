@@ -11,8 +11,9 @@ This project analyzes the association between scriptural literalism ($X$) and co
 
 ## File Structure
 * `GJeon_Final_Code.Rmd`: main R Markdown source file containing all data cleaning, statistical tests (Chi-square, logistic regression, CMH, Breslow-Day), and subgroup odds ratio calculations
+* `GJeon_Final_Code.html`: knitted code file
 * `Analytic_Report.pdf`: final narrative report presenting the study introduction, methods, results, and discussion
-* `README.md`: project documentations
+* `README.md`: project documentation
 
 ## How to Reproduce
 1. Ensure R and RStudio are installed.
