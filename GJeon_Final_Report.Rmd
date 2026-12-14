@@ -1,0 +1,140 @@
+---
+title: "Analytic Report of Scriptural Literalism and Climate Change Concern"
+author: "Gaeun Jeon"
+date: "`r Sys.Date()`"
+output:
+  word_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+
+# libraries
+library(tidyverse)
+library(haven)
+library(gt)
+```
+
+# 1. Introduction
+
+## 1.1. Background
+According to a Pew Research Center study, many U.S. adults believe the Earth should be protected and sustained by humans, including Christians who view caring for the Earth as a God-given duty. However, many evangelical Christians express lower concern about climate change even though the Bible holds strong authority in this denomination and members are more likely to view their holy scripture as the literal word of God, word for word. Building on this context, this report examines the overall association between scriptural literalism and climate change concern, as well as whether educational attainment accounts for or modifies this relationship across population subgroups. Specifically, this analysis addresses the following research questions: Is believing that holy scripture should be taken word for word literally (yes vs. no) independent of considering climate change to be a very or extremely serious problem (yes vs. no)? Does this relationship still hold after controlling for education level (high school graduate or less, some college, college graduate or higher), and does the strength of the relationship differ across education levels? This analysis draws on published research by the Pew Research Center using its nationally representative American Trends Panel (ATP) Wave 106 survey of U.S. adults.
+
+## 1.2. Study Aims
+* **Aim 1:** Determine whether believing that one’s holy scripture should be taken word for word is associated with considering climate change a serious problem. 
+* **Aim 2:** Evaluate whether the association between scriptural literalism and climate change concern persists after controlling for education level and whether the association differs across education levels.
+
+# 2. Statistical Methods
+
+## 2.1. Descriptive Statistics
+To describe the sample, each variable is confirmed to be categorical, and refused answers are removed. Table 1 is stratified by education level, showing the sample size for each education subgroup along with the count and percentage for each category of scriptural literalism and climate change concern within each group. In Table 1, the standardized mean difference (SMD) shows how much each variable's distribution differs across the education groups, independent of sample size. In general, an SMD greater than 0.2 stands out as a notable difference across groups.
+
+## 2.2. Analysis Plan for Aim 1
+To evaluate whether scriptural literalism and climate change concern (two binary categorical variables) are associated, a Pearson chi-square test of independence will be performed. If the variables are not independent, there is evidence of an association not due to random chance. An unadjusted logistic regression model will also be fit to estimate the odds ratio comparing the odds of climate change concern among scriptural literalists versus non-literalists, building on the chi-square test by quantifying the direction and strength of the association.
+
+## 2.3. Analysis Plan for Aim 2
+To test Aim 2, a Cochran–Mantel–Haenszel (CMH) test and a Breslow–Day test will be conducted across education strata. The CMH test evaluates whether scriptural literalism is associated with climate change concern across education levels (testing whether a common odds ratio differs from 1). The Breslow–Day test evaluates whether the odds ratios are homogeneous across education strata; if the null hypothesis of homogeneity is rejected, this indicates effect modification, and subgroup-specific odds ratios across education levels will be reported, rather than the common odds ratio.
+
+## 2.4. Assumptions
+The assumptions for Aim 1 and Aim 2 are similar, though Aim 2 adds an education stratification variable:\
+
+**Shared Assumptions Across Aims:** 
+
+* **Independence:** One person’s survey does not influence another’s in the ATP Wave 106 survey.
+* **Mutually Exclusive:** Each respondent falls into a single category for a given variable. For example, a respondent is either concerned about climate change or not. 
+* **Complete-Case:** Only respondents with complete data across all variables are included, assuming exclusion does not distort the observed associations.\
+
+
+**Aim-Specific Assumptions:** 
+
+* **Aim 1 (Chi-Square & Unadjusted Logistic Regression):** Expected cell counts are at least 5. Since scriptural literalism is binary, no linearity assumption on a continuous predictor is needed. 
+* **Aim 2 (CMH & Breslow–Day):** Expected cell counts are at least 5 within each education subgroup, and odds ratios can be evaluated across education levels.\
+
+Prior to testing, observed and expected cell counts were inspected across the full sample and within each education subgroup. With an analytic sample of $N = 9,941$, all observed and expected cell counts were at least 5. If the expected cell counts were not at least 5, Fisher’s Exact Test would be used.
+
+## 2.5. Missing Data
+Missingness came from respondents who refused to answer one or more of the survey questions. Starting from 10,156 respondents, the final analytic sample is $N = 9,941$ (excluding 215 respondents).
+
+# 3. Results
+
+## 3.1. Table 1: Descriptive Statistics of the Sample
+```{r}
+# read in table (saved from GJeon_Final_Code.Rmd)
+tab1_char <- readRDS("tab1_char.rds")
+tab1_char
+```
+
+Scriptural literalism’s SMD (0.333) stands out, indicating a notable difference across education levels. As education increases, the percentage of literalists decreases. Because literalism is unevenly distributed across education strata, education is a potential confounder, which is evaluated through stratified analyses. We evaluate whether the strength of the association between scriptural literalism and climate change concern differs across education levels using the CMH and Breslow–Day tests.
+
+## 3.2 Results for Aim 1
+```{r}
+# read in table (saved from GJeon_Final_Code.Rmd)
+chi_gt <- readRDS("chi_gt.rds")
+chi_gt
+```
+
+Assuming a null hypothesis that scriptural literalism and concern about climate change are independent (no association between them), the chi-square test's p-value is less than 0.05, so we reject the null hypothesis and see a highly significant association between scriptural literalism and climate change concern. Those who literally believe in their respective holy scripture word for word have 0.40 times the odds (60% lower odds) of considering climate change an extremely or very serious problem compared to non-literalists. In other words, those who believe in their holy scripture literally are less likely to view climate change as a serious problem. The 95% confidence interval (0.3654, 0.4454) does not include 1, so the result is statistically significant.
+
+```{r}
+# read in table (saved from GJeon_Final_Code.Rmd)
+log_gt <- readRDS("log_gt.rds")
+log_gt
+```
+
+The odds ratio (0.40) is the same as the odds ratio from the 2x2 table. The 95% CI from `confint()` (0.3653, 0.4453) is very slightly different from the Wald CI (0.3654, 0.4454) because `glm()` uses the appropriate profile method rather than a Wald calculation. Either way, the association is still statistically significant, just like in the chi-square test.
+
+## 3.3 Results for Aim 2
+```{r}
+# read in table (saved from GJeon_Final_Code.Rmd)
+cmh_gt <- readRDS("cmh_gt.rds")
+cmh_gt
+```
+
+We reject the null hypothesis because the p-value is less than 0.05. The alternative hypothesis states that, controlling for education level, scripture literalism is associated with a common odds ratio not equal to 1. Controlling for education level, those who take their respective scripture literally have 0.42 times the odds (58% lower odds) of considering climate change an extremely or very serious problem compared to non-literalists, so there is still a strong negative association. 
+
+```{r}
+# read in table (saved from GJeon_Final_Code.Rmd)
+bd_gt <- readRDS("bd_gt.rds")
+bd_gt
+```
+
+The null hypothesis states that the true odds ratios between scripture literalism and climate change concern are the same across the education levels. There is statistically significant effect modification by education level because the p-value is less than 0.05 in the Breslow-Day test, meaning the relationship between scripture literalism and climate change concern differs by education level.\
+
+Because there is evidence of effect modification, relying on a single common odds ratio does not tell the full story, so it helps to look at the subgroup-specific odds ratios:
+```{r}
+# read in table (saved from GJeon_Final_Code.Rmd)
+specific_or_gt <- readRDS("strata_or_gt.rds")
+specific_or_gt
+```
+
+For people who are a high school graduate or less, literalists have 0.78 times the odds (22% lower odds) of being concerned about climate change compared to non-literalists (95% CI: 0.64 to 0.95). Because this confidence interval is closer to 1, there is only a modest difference in concern about climate change between literalists and non-literalists in this group. For people with some college, literalists have 0.49 times the odds (51% lower odds) of being concerned about climate change compared to non-literalists (95% CI: 0.41 to 0.57), showing a larger gap as education increases. For people with a college degree or higher, literalists have 0.23 times the odds (77% lower odds) of being concerned about climate change compared to non-literalists (95% CI: 0.20 to 0.28).\
+
+Overall, as education increases, there is a bigger difference in concern about climate change between literalists and non-literalists. In particular, as education level increases, there are more non-literalists who view climate change as a serious problem and fewer literalists who view climate change as a serious problem.
+
+# 4 Discussion
+
+## 4.1 Main Takeaways
+Overall, there is a strong negative association between scriptural literalism and climate change concern: in unadjusted analyses, those who take their holy scripture word for word have 0.40 times the odds (60% lower odds) of viewing climate change as an extremely or very serious problem compared to non-literalists. While accounting for education slightly shifts the estimate (common OR = 0.42), stratified analyses show that education modifies this relationship. Specifically, the gap between literalists and non-literalists widens as education increases, with the odds ratio dropping from 0.78 among those with a high school degree or less, to 0.49 among those with some college, to 0.23 among college graduates. This suggests that higher educational attainment does not bridge the divide in climate change concern; instead, the difference is most pronounced among college-educated adults.
+
+## 4.2 Limitations
+One limitation of this analysis is that the relationship was not adjusted for other potential confounders beyond education level. Other factors measured in the survey, such as frequency of religious service attendance, political affiliation, or years lived in the United States, could also influence both scriptural literalism and climate change concern. Residual confounding may still be present. Additionally, because this is a survey, we can only identify associations, not conclude that scriptural literalism causes lower concern about climate change.
+
+## 4.3 Future Research Directions
+Since this analysis showed that education level plays an important role in the relationship between scriptural literalism and climate change concern, a future study could focus on people who take their holy scripture word for word and randomly assign them to different groups. One group could receive short, easy-to-absorb climate change content for a few minutes each day, while the control group goes about their usual routine. Researchers can then compare changes in climate change concern between the two groups and see whether the changes differ by education level.
+
+## 4.4 Collaboration Questions
+Knowing that some people do not believe in climate change as a serious problem, how are public health advisors and clinicians communicating climate-related health risks? What communication methods work best?
+
+## 4.5 Project Reflection
+CMH, Breslow–Day, and logistic regression were the concepts that were most helpful. These concepts came together in Exercise 8, which was very helpful in completing the final project. The most challenging part was understanding the difference between the CMH and Breslow–Day tests. I overcame this by asking AI to explain the differences. I think if the Breslow–Day test had been taught first, it would have helped me understand the difference because if there is no statistical significance in Breslow–Day, we report a common odds ratio, where the CMH test applies. This project helped me appreciate categorical variable regression in real-world research because it can turn complex survey variables into clear, easy-to-interpret comparisons.
+
+# 5 References and AI Disclosure Statement
+Alper, B. A. (2022, November 17). *How religion intersects with Americans' views on the environment.* Pew Research Center. https://www.pewresearch.org/religion/2022/11/17/how-religion-intersects-with-americans-views-on-the-environment/.
+
+
+
+**AI Disclosure Statement:**
+
+* AI Tool Used: Gemini
+* How It Was Used: I provided Exercise 8 to Gemini and asked which code corresponded to each requirement to answer the research question. For the final report, I also used Gemini to help write gt() tables and explain how to present results clearly instead of pasting all of the code.
