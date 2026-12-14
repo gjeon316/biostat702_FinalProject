@@ -15,7 +15,7 @@ library(tidyverse)
 library(haven)
 library(gt)
 
-# read in data
+# read in dataset
 raw_data <- read_sav("W106_Aprl22/ATP W106.sav")
 ```
 
