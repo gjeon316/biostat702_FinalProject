@@ -1,0 +1,354 @@
+---
+title: "Statistical Analysis of Scriptural Literalism and Climate Change Concern"
+author: "Gaeun Jeon"
+date: "`r Sys.Date()`"
+output:
+  html_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# libraries
+library(tidyverse)
+library(haven)
+library(gt)
+
+# read in data
+raw_data <- read_sav("W106_Aprl22/ATP W106.sav")
+```
+
+```{r}
+# clean data
+clean_data <- raw_data |> 
+  # gets rows that are complete cases
+  filter(LITERAL_W106 != 99 & CLMSRS1_W106 != 99 & F_EDUCCAT != 99) |> 
+  # turn each variable to factor and rename columns
+  mutate(
+    # X = scripture literally? (1 = Yes, 2 & 3 = No)
+    # 1 = literal
+    # 2 = word of God but not literal
+    # 3 = not word of God, written by people
+    X_literal = factor(
+      ifelse(LITERAL_W106 == 1, "Literal", "Non-Literal"),
+      levels = c("Non-Literal", "Literal")
+    ),
+    
+    # Y = climate change serious problem? (1, 2 = Yes, 3, 4, 5 = No)
+    # 1, 2 = extremely/very serious problem
+    # 3, 4, 5 = somewhat/not too/not serious problem
+    Y_climate = factor(
+      ifelse(CLMSRS1_W106 %in% c(1, 2), "Yes", "No"),
+      levels = c("No", "Yes")
+    ),
+    
+    # Z = education level
+    Z_edu = factor(
+      F_EDUCCAT,
+      levels = c(3, 2, 1),
+      labels = c("H.S. Graduate or Less", "Some College", "College Graduate+")
+    )
+  ) |> 
+  # just get reformatted columns
+  select(X_literal, Y_climate, Z_edu)
+```
+
+## Table 1
+```{r}
+# make Table 1 stratified by education
+tab1_edu <- tableone::CreateTableOne(
+  vars = c("X_literal", "Y_climate"),
+  strata = "Z_edu",
+  data = clean_data,
+  factorVars = c("X_literal", "Y_climate"),
+  test = FALSE
+)
+
+# hold matrix without printing raw console output
+tab1_tab <- print(
+  tab1_edu,
+  smd = TRUE,
+  showAllLevels = TRUE,
+  printToggle = FALSE
+) 
+
+# convert matrix output from tableone into data frame
+tab1_gt <- tab1_tab |>
+  as.data.frame() |>
+  # move row names into a column
+  rownames_to_column(var = "Variable") |>
+  # clean up variable labels and leave secondary category rows blank
+  mutate(
+    Variable = case_when(
+      row_number() == 1 ~ "Sample Size (n)",
+      row_number() == 2 ~ "Scriptural Literalism, n (%)",
+      row_number() == 4 ~ "Climate Change Concern, n (%)",
+      TRUE ~ ""
+    )
+  ) |>
+  # capitalize the "level" column header for cleaner display
+  rename(Level = level)
+
+# formatted gt table with title, subtitle, and footnote
+gt_tab1 <- tab1_gt |>
+  gt() |>
+  tab_header(
+    title = "Sample Characteristics by Education Level",
+    subtitle = "Analytic Sample (N = 9,941)"
+  ) |>
+  tab_source_note(
+    source_note = "Note: SMD = standardized mean difference across education strata"
+  )
+
+# print table
+gt_tab1
+
+# save table
+saveRDS(gt_tab1, "tab1_char.rds")
+```
+
+## Chi-square Test (Aim 1)
+```{r}
+# make 2x2 table
+table1 <- table(clean_data$X_literal, clean_data$Y_climate)
+
+# run chi-square
+chi_res <- chisq.test(table1, correct = FALSE)
+
+# odds ratio and 95% CI
+chi_or <- epitools::oddsratio(table1, method = "wald")
+
+# format p-values cleanly
+fmt_p <- function(p) {
+  ifelse(p < 0.001, "< 0.001", sprintf("%.3f", p))
+}
+
+# save chi-square values
+aim1_chi_results <- list(
+  chi_stat = unname(chi_res$statistic),
+  chi_df = unname(chi_res$parameter),
+  chi_p = unname(chi_res$p.value),
+  chi_odds = unname(chi_or$measure[2, "estimate"]),
+  chi_low_ci = unname(chi_or$measure[2, "lower"]),
+  chi_up_ci = unname(chi_or$measure[2, "upper"])
+)
+
+# build table for the chi-square test
+chi_tbl_df <- tibble(
+  "Statistic" = sprintf("χ² = %.2f (df = %d)", 
+                        aim1_chi_results$chi_stat, 
+                        aim1_chi_results$chi_df),
+  "OR" = sprintf("%.2f", aim1_chi_results$chi_odds),
+  "95% CI" = sprintf("%.4f to %.4f", 
+                     aim1_chi_results$chi_low_ci, 
+                     aim1_chi_results$chi_up_ci),
+  "p-value" = fmt_p(aim1_chi_results$chi_p)
+) |>
+  # format table
+  gt() |>
+  tab_header(
+    title = "Chi-Square Test",
+    subtitle = "N = 9,941"
+  ) |>
+  tab_source_note(
+    source_note = "Note: OR = Wald odds ratio; CI = confidence interval."
+  )
+
+# print table
+chi_tbl_df
+
+# save table
+saveRDS(chi_tbl_df, "chi_gt.rds")
+```
+
+## Logistic Regression (Aim 1)
+```{r message = FALSE}
+fit_log <- glm(Y_climate ~ X_literal,
+               data = clean_data,
+               family = "binomial")
+
+# calculate odds ratio
+log_or <- exp(fit_log$coefficients)["X_literalLiteral"]
+
+# calculate 95% CI
+log_ci <- confint(fit_log, parm = "X_literalLiteral") |> exp()
+
+# p-value
+log_p <- summary(fit_log)$coefficients["X_literalLiteral", "Pr(>|z|)"]
+
+# save logistic regression values
+aim1_log_results <- list(
+  log_or     = unname(log_or),
+  log_low    = unname(log_ci[1]),
+  log_high   = unname(log_ci[2]),
+  log_p      = unname(log_p)
+)
+
+# build table for the log reg 
+log_tbl_df <- tibble(
+  Predictor = "Literalist vs Non-Literalist",
+  "OR" = sprintf("%.2f", aim1_log_results$log_or),
+  "95% CI" = sprintf("%.4f to %.4f", 
+                     aim1_log_results$log_low, 
+                     aim1_log_results$log_high),
+  "p-value" = fmt_p(aim1_log_results$log_p)
+) |> 
+  # format table
+  gt() |> 
+  tab_header(
+    title = "Unadjusted Logistic Regression",
+    subtitle = "N = 9,941"
+  ) |> 
+  tab_source_note(
+    source_note = "Note: OR = odds ratio; CI = confidence interval."
+  )
+
+# print table
+log_tbl_df
+
+# save table
+saveRDS(log_tbl_df, "log_gt.rds")
+```
+
+## Cochran-Mantel-Haenszel (CMH) Test (Aim 2)
+```{r, warning = FALSE}
+# build table, stratified by edu
+table_stratified <- table(clean_data$X_literal, 
+                          clean_data$Y_climate, 
+                          clean_data$Z_edu)
+
+# do CMH test
+cmh_res <- mantelhaen.test(table_stratified)
+
+# save CMH values
+aim2_cmh_results <- list(
+  cmh_stat = unname(cmh_res$statistic),
+  cmh_df   = unname(cmh_res$parameter),
+  cmh_or   = unname(cmh_res$estimate),
+  cmh_p    = unname(cmh_res$p.value)
+)
+
+# build summary table for the CMH test
+cmh_tbl_df <- tibble(
+  Statistic   = sprintf("M² = %.2f (df = %d)", aim2_cmh_results$cmh_stat, aim2_cmh_results$cmh_df),
+  `Common OR` = sprintf("%.2f", aim2_cmh_results$cmh_or),
+  `p-value`   = fmt_p(aim2_cmh_results$cmh_p)
+) |>
+  # format table
+  gt() |>
+  tab_header(
+    title = "Cochran-Mantel-Haenszel Test",
+    subtitle = "Stratified by Education (N = 9,941)"
+  ) |>
+  tab_source_note(
+    source_note = "Note: Common OR = Mantel-Haenszel common odds ratio across education strata."
+  )
+
+# print table
+cmh_tbl_df
+
+# save table
+saveRDS(cmh_tbl_df, "cmh_gt.rds")
+```
+
+## Breslow-Day Test (Aim 2)
+```{r, warning = FALSE}
+# run Breslow-Day test
+bd_res <- DescTools::BreslowDayTest(table_stratified)
+
+# save Breslow-Day values
+aim2_bd_results <- list(
+  bd_stat = unname(bd_res$statistic),
+  bd_df   = unname(bd_res$parameter),
+  bd_p    = unname(bd_res$p.value)
+)
+
+# build summary table for the Breslow-Day test
+bd_tbl_df <- tibble(
+  Statistic = sprintf("χ² = %.2f (df = %d)", aim2_bd_results$bd_stat, aim2_bd_results$bd_df),
+  `p-value` = fmt_p(aim2_bd_results$bd_p)
+) |>
+  # format as gt table
+  gt() |>
+  tab_header(
+    title = "Breslow-Day Test of Homogeneity",
+    subtitle = "Across Education Strata (N = 9,941)"
+  ) |>
+  tab_source_note(
+    source_note = "Note: Tests whether odds ratios are homogeneous across education strata (effect modification check)."
+  )
+
+# print table
+bd_tbl_df
+
+# save table
+saveRDS(bd_tbl_df, "bd_gt.rds")
+```
+
+
+### Subgroup Specific Odds Ratios
+It does not make sense to report a common odds ratio because there is evidence of effect modification. Thus, here is the subgroup specific odds ratios:
+```{r}
+# hs graduate or less subgroup
+or_hs <- epitools::oddsratio(table_stratified[, , "H.S. Graduate or Less"], 
+                    method = "wald")
+
+# some college subgroup
+or_some <- epitools::oddsratio(table_stratified[, , "Some College"], 
+                    method = "wald")
+
+# college graduate+ subgroup
+or_col <- epitools::oddsratio(table_stratified[, , "College Graduate+"], 
+                    method = "wald")
+
+# function to get row 2 and p-value for each OR
+extract_stratum_or <- function(or_obj) {
+  list(
+    or   = unname(or_obj$measure[2, "estimate"]),
+    low  = unname(or_obj$measure[2, "lower"]),
+    high = unname(or_obj$measure[2, "upper"]),
+    p    = unname(or_obj$p.value[2, "chi.square"])
+  )
+}
+
+# save values
+aim2_strata_results <- list(
+  hs   = extract_stratum_or(or_hs),
+  some = extract_stratum_or(or_some),
+  col  = extract_stratum_or(or_col)
+)
+
+# build summary table across education strata
+strata_tbl_df <- tibble(
+  `Education Stratum` = c("H.S. Graduate or Less", "Some College", "College Graduate+"),
+  `OR`                = sprintf("%.2f", c(aim2_strata_results$hs$or,
+                                          aim2_strata_results$some$or,
+                                          aim2_strata_results$col$or)),
+  `95% CI`            = sprintf("%.2f to %.2f",
+                                c(aim2_strata_results$hs$low,
+                                  aim2_strata_results$some$low,
+                                  aim2_strata_results$col$low),
+                                c(aim2_strata_results$hs$high,
+                                  aim2_strata_results$some$high,
+                                  aim2_strata_results$col$high)),
+  `p-value`           = fmt_p(c(aim2_strata_results$hs$p,
+                                aim2_strata_results$some$p,
+                                aim2_strata_results$col$p))
+) |>
+  # format gt table
+  gt() |>
+  tab_header(
+    title = "Stratum-Specific Odds Ratios by Education",
+    subtitle = "Scriptural Literalism vs. Climate Change Concern (N = 9,941)"
+  ) |>
+  tab_source_note(
+    source_note = "Note: OR = odds ratio within each education stratum; CI = confidence interval."
+  )
+
+# print table
+strata_tbl_df
+
+# save table
+saveRDS(strata_tbl_df, "strata_or_gt.rds")
+```
